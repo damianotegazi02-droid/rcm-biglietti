@@ -192,11 +192,11 @@ def main():
     if err:
         state["fail"] = state.get("fail", 0) + 1
         print("Errore:", err)
-        if state["fail"] == 6:  # circa un'ora di errori di fila: avvisa una volta sola
+        if state["fail"] == 12:  # circa un'ora di errori di fila (un controllo ogni 5 minuti): avvisa una volta sola
             send(chat, "⚠️ <b>Monitor biglietti</b>\nNon riesco a leggere la pagina biglietti della Roma da circa un'ora. "
                        f"Controlla direttamente: {e(URL)}\n<i>({e(err[:150])})</i>")
     else:
-        if state.get("fail", 0) >= 6:
+        if state.get("fail", 0) >= 12:
             send(chat, "✅ <b>Monitor biglietti</b>\nLa pagina dei biglietti è di nuovo leggibile.")
         state["fail"] = 0
         old = state.get("items")

@@ -1,6 +1,6 @@
 # Monitor biglietti AS Roma – Roma Club Montefiascone
 
-Ogni 10 minuti controlla https://www.asroma.com/it/biglietti/maschile e scrive nel
+Ogni 5 minuti controlla https://www.asroma.com/it/biglietti/maschile e scrive nel
 canale Telegram dei fondatori quando:
 
 - compare una nuova partita nella pagina biglietti
