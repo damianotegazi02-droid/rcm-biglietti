@@ -17,6 +17,11 @@ from datetime import datetime, timezone
 from bs4 import BeautifulSoup
 
 URL = "https://www.asroma.com/it/biglietti/maschile"
+NEWS_URL = "https://www.asroma.com/it/notizie"
+# articoli sui biglietti delle trasferte: "X-Roma: le info per i biglietti del settore ospiti..."
+NEWS_TICKETS = re.compile(r"bigliett|settore ospiti|trasfert|voucher", re.I)
+NEWS_AWAY = re.compile(r"^(?!roma\b)[^:]{2,40}?\s?-\s?roma\b|settore ospiti|trasfert", re.I)
+NEWS_SKIP = re.compile(r"tre fontane|tre-fontane|women|femminil|primavera|convocat", re.I)
 STATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state.json")
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
 CHAT = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
@@ -71,6 +76,46 @@ def parse(page):
             "link": link,
         }
     return out
+
+
+def parse_news(page):
+    """Articoli della sezione notizie che parlano di biglietti per le trasferte della prima squadra."""
+    soup = BeautifulSoup(page, "html.parser")
+    out = {}
+    for a in soup.select("a[href]"):
+        m = re.search(r"/it/notizie/(\d+)/([a-z0-9-]+)", a["href"])
+        if not m or m.group(1) in out:
+            continue
+        head = next((norm(el.get_text(" ")) for el in a.select("[class]")
+                     if re.search(r"head|title", " ".join(el.get("class", []))) and norm(el.get_text())), "")
+        title = head or m.group(2).replace("-", " ").capitalize()
+        kick = next((norm(el.get_text(" ")) for el in a.select("[class]")
+                     if "kick" in " ".join(el.get("class", [])) and norm(el.get_text())), "")
+        hay = f"{title} {m.group(2).replace('-', ' ')} {kick}"
+        if NEWS_TICKETS.search(hay) and NEWS_AWAY.search(title + " " + m.group(2).replace("-", " ")) and not NEWS_SKIP.search(hay):
+            out[m.group(1)] = {"title": title, "kick": kick, "link": urllib.parse.urljoin(NEWS_URL, a["href"].split("?")[0])}
+    return out
+
+
+def check_news(state, chat):
+    try:
+        news = parse_news(fetch(NEWS_URL))
+    except Exception as ex:
+        print("News non lette:", ex)
+        return
+    seen = state.get("news_seen")
+    if seen is None:  # primo avvio: segna come gia' visti, un solo messaggio di riepilogo
+        state["news_seen"] = list(news)[:300]
+        righe = "\n".join(f"• <a href=\"{e(n['link'])}\">{e(n['title'])}</a>" for n in list(news.values())[:5])
+        send(chat, "📰 <b>Da ora controllo anche le news della Roma</b>\nVi avviso quando esce un articolo sui biglietti "
+                   "delle trasferte (settore ospiti)." + (f"\n\n<b>Ultimi articoli sulle trasferte:</b>\n{righe}" if righe else ""))
+        return
+    for nid, n in news.items():
+        if nid not in seen:
+            send(chat, "📰 <b>TRASFERTA: info biglietti dalla Roma</b>\n" + (f"🏷️ {e(n['kick'])}\n" if n["kick"] else "") +
+                       f"⚽ <b>{e(n['title'])}</b>\n\n👉 <a href=\"{e(n['link'])}\">Leggi l'articolo</a>")
+            seen.insert(0, nid)
+    state["news_seen"] = seen[:300]
 
 
 def tg(method, **params):
@@ -176,6 +221,7 @@ def main():
                     send(chat, card(x, "🔄 Aggiornamento vendita"))
         state["items"] = items
         state["last_ok"] = today
+    check_news(state, chat)
 
     with open(STATE, "w") as f:
         json.dump(state, f, ensure_ascii=False, indent=1, sort_keys=True)

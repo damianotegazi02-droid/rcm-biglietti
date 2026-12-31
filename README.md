@@ -7,6 +7,8 @@ canale Telegram dei fondatori quando:
 - si apre la vendita (pulsante «Acquista biglietti» / «Vendita libera»)
 - cambiano le modalità di vendita (nuova fase, prelazione, trasferta…)
 - una partita va sold out
+- esce nelle news della Roma (https://www.asroma.com/it/notizie) un articolo sui
+  biglietti di una trasferta (settore ospiti)
 
 ## Segreti (Settings → Secrets and variables → Actions)
 
