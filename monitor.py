@@ -82,12 +82,13 @@ def tg(method, **params):
 
 def find_chat_id():
     """Cerca il canale tra gli ultimi messaggi visti dal bot (serve un post nel canale dopo aver aggiunto il bot)."""
-    res = tg("getUpdates", allowed_updates=json.dumps(["channel_post", "my_chat_member"]))
+    res = tg("getUpdates", allowed_updates=json.dumps(["message", "channel_post", "edited_channel_post", "my_chat_member"]))
     for u in reversed(res.get("result", [])):
-        for k in ("channel_post", "my_chat_member"):
+        for k in ("channel_post", "edited_channel_post", "my_chat_member", "message"):
             chat = (u.get(k) or {}).get("chat")
             if chat and chat.get("type") == "channel":
                 return str(chat["id"]), chat.get("title", "")
+    print("Aggiornamenti visti dal bot:", [list(u.keys()) for u in res.get("result", [])])
     return "", ""
 
 
